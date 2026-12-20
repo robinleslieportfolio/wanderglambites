@@ -93,7 +93,7 @@ main>section:where(:not(#intro)){padding-block:calc(var(--space) * .68)}
   color:var(--cream);
 }
 .bar{
-  --logo-width:clamp(132px,12.2vw,190px);
+  --logo-width:clamp(116px,10vw,154px);
   --logo-inset:clamp(20px,3.2vw,64px);
   --side:calc(var(--logo-inset) + var(--logo-width) + 16px);
   position:sticky;top:0;z-index:20;background-size:auto,105% 850%;
@@ -284,10 +284,12 @@ main>#about{
        linear-gradient(black 0 0) right bottom,linear-gradient(black 0 0) left bottom;
   mask-size:18% 26%;mask-repeat:no-repeat;
 }
-.af a:has(img[alt="Face Republic"]){background:#452330}
+.af img[alt="Face Republic"]{filter:url(#face-republic-blue)}
 .af a:is(:hover,:focus-visible)::before{border-color:var(--wine)}
 .af img{width:100%;max-width:200px;height:clamp(64px,5vw,80px);object-fit:contain}
-.af small{grid-column:span 2;place-self:center;color:var(--soft)}
+.af .round-tile{width:auto;aspect-ratio:1;border-radius:50%}
+.af .wordmark-tile{object-fit:cover}
+.af small{place-self:center;color:var(--soft)}
 @media(prefers-reduced-motion:no-preference){
   .af a,.af img,.af a::before{transition:transform .32s cubic-bezier(.2,.75,.25,1),border-color .24s ease}
   .af a:is(:hover,:focus-visible){transform:translateY(-3px)}
@@ -325,24 +327,28 @@ main>#words{
              url("assets/images/testimonial-satin.jpg") center / cover no-repeat #580519;
 }
 #words h2{text-align:center;font-size:clamp(39px,4.45vw,68px);max-width:24ch;margin-bottom:clamp(44px,4.5vw,76px);text-shadow:0 2px 15px #21000855}
-.trow{overflow:hidden;container-type:inline-size}
-.trow:focus-visible{outline-offset:-4px!important}
+.trow{overflow:hidden;container-type:inline-size;cursor:grab;touch-action:pan-y pinch-zoom}
+.trow.is-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none;scroll-snap-type:none}
+.trow:focus-visible{outline-color:var(--cream);outline-offset:-4px!important}
 .track{display:flex;width:max-content;align-items:center}
 .tc{
   flex:0 0 max(360px,calc(var(--card-width,33cqw) - 14px));margin-right:22px;
   padding:22px 26px;border-radius:13px;background:var(--paper);color:var(--ink);
 }
-/* Repeat the six original card widths so the loop joins seamlessly. */
-.tc:is(:nth-child(6n+1),:nth-child(6n+3)){--card-width:35cqw}
-.tc:nth-child(6n+2){--card-width:30cqw}
-.tc:nth-child(6n+5){--card-width:39cqw}
-.tc:nth-child(6n){--card-width:28cqw}
 .tc blockquote{white-space:pre-line;font-size:14px;line-height:1.48;overflow-wrap:anywhere}
-.tc figcaption{color:var(--wine);font-size:14px;padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tc blockquote+blockquote{margin-top:1em}
+.tc-letter{--card-width:clamp(560px,55cqw,800px)}
+.tc-letter blockquote{white-space:normal}
+.tc-letter p+p{margin-top:.5em}
+.tc figcaption{display:flex;align-items:center;gap:10px;color:var(--wine);font-size:14px;padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tc figcaption :is(img,svg){flex:none;width:38px;height:38px;border-radius:50%;object-fit:contain;background:white}
 .tc[aria-hidden=true]{user-select:none}
-.trow.has-entered .track{animation:slide-right 124s linear infinite}
-.trow:not(.in-view) .track,.trow:is(:hover,:focus-within) .track{animation-play-state:paused}
-@keyframes slide-right{from{transform:translateX(-50%)}}
+.trow.has-entered .track{animation:slide-left var(--loop-time,124s) linear infinite}
+.trow:is(:not(.in-view),.is-dragging,:focus-visible) .track{animation-play-state:paused}
+@media(hover:hover){
+  .trow:hover .track{animation-play-state:paused}
+}
+@keyframes slide-left{to{transform:translateX(-50%)}}
 
 /* Contact and footer */
 main>#contact{padding-block:clamp(78px,9.5vw,152px)}
@@ -445,7 +451,6 @@ form input,textarea{font:400 16px/1.45 var(--body-font);color:var(--ink);padding
   .cta{gap:10px}
   .btn{padding-inline:16px}
   .af{grid-template-columns:repeat(2,1fr)}
-  .af small{grid-column:auto}
   .soc{gap:0;margin-left:-9px}
   .soc img{width:26px;height:26px}
   .roll{grid-template-columns:repeat(2,1fr);gap:30px 20px}
@@ -470,7 +475,6 @@ form input,textarea{font:400 16px/1.45 var(--body-font);color:var(--ink);padding
   .albums button{padding-inline:14px;font-size:13px}
   #brands h2{font-size:min(7.2vw,50px)}
   .af{grid-template-columns:repeat(3,1fr)}
-  .af small{grid-column:span 2}
   .vanity{justify-self:center}
   .satin-backdrop::after{background-position:center,left center}
   #words h2{font-size:min(39px,10.5vw);margin-bottom:40px}
@@ -499,7 +503,6 @@ form input,textarea{font:400 16px/1.45 var(--body-font);color:var(--ink);padding
   .albums button{padding-inline:12px}
   .duo{grid-template-columns:1fr}
   .af{grid-template-columns:repeat(2,1fr);gap:12px}
-  .af small{grid-column:auto}
   .af a{min-height:66px}
   .af img{height:50px}
   .tc blockquote{line-height:1.4}
@@ -521,7 +524,7 @@ form input,textarea{font:400 16px/1.45 var(--body-font);color:var(--ink);padding
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
-  .trow{overflow-x:auto;scroll-snap-type:x proximity}
+  .trow{overflow-x:auto;scroll-snap-type:x proximity;touch-action:auto}
   .tc{scroll-snap-align:start}
   .tc[aria-hidden=true]{display:none}
   .btn:hover,.af a:hover,.reel footer a:hover,.albums button:hover{transform:none}

@@ -12,6 +12,7 @@
     "Beauty": ["DZ91eYvTmVh", "Dd068NdTZ9d", "DbkuYQwTObD"],
     "Lifestyle": ["Db0LJNYTGf7", "DcXlJ42zHyt", "DdtMj5XzgFx"]
   };
+  const featuredReels = ["Dfv33L7zWxS", "DfrXjShy8K0", "DZB3FfWzhma"];
   const $ = id => document.getElementById(id);
 
   // Original-color platform marks from homarr-labs/dashboard-icons.
@@ -290,12 +291,21 @@
 
   function albumVideos() {
     if (album !== "All") return reels[album].map(id => ({id, label:album}));
-    // Keep the order of categories consistent between rounds so each row is mixed.
-    const groups = shuffled(Object.entries(reels)).map(([label, ids]) =>
+    const groups = Object.entries(reels).map(([label, ids]) =>
       shuffled(ids).map(id => ({id, label}))
     );
-    return Array.from({length: Math.max(...groups.map(g => g.length))},
-      (_, i) => groups.map(group => group[i]).filter(Boolean)).flat();
+    const videos = groups.flat();
+    const ordered = featuredReels.map(id => videos.find(video => video.id === id)).filter(Boolean);
+    const remaining = groups.map(group => group.filter(video => !ordered.includes(video)));
+
+    // Spread categories across four-card rows, shuffling ties between equally full groups.
+    while (remaining.some(group => group.length)) {
+      const recent = ordered.slice(-3).map(video => video.label);
+      const choices = shuffled(remaining.filter(group => group.length)).sort((a, b) => b.length - a.length);
+      const next = choices.find(group => !recent.includes(group[0].label)) || choices[0];
+      ordered.push(next.pop());
+    }
+    return ordered;
   }
 
   // Keep Instagram as an on-demand fallback if a local video can't be decoded.
@@ -497,11 +507,63 @@
 
   // Repeat each row for the continuous loop, keeping one accessible copy.
   for (const track of document.querySelectorAll(".tcards .track")) {
-    for (const card of [...track.children]) {
+    const cards = [...track.children];
+    for (const card of cards) {
       const copy = card.cloneNode(true);
       copy.setAttribute("aria-hidden", "true");
       track.append(copy);
     }
+
+    const row = track.parentElement;
+    let drag = null;
+
+    // Keep the original six cards' 124-second pace as more reviews are added.
+    if (cards.length > 6) {
+      new ResizeObserver(() => {
+        const start = cards[0].getBoundingClientRect().left;
+        const originalWidth = cards[6].getBoundingClientRect().left - start;
+        const loopWidth = track.getBoundingClientRect().width / 2;
+        if (originalWidth > 0) track.style.setProperty("--loop-time", 124 * loopWidth / originalWidth + "s");
+      }).observe(track);
+    }
+
+    // Seek the existing animation so releasing a drag preserves its position and speed.
+    function startScrub() {
+      const animation = track.getAnimations().find(a => a.animationName === "slide-left");
+      if (!animation) {
+        const left = row.scrollLeft;
+        return distance => { row.scrollLeft = left + distance; };
+      }
+      const width = track.getBoundingClientRect().width / 2;
+      const duration = animation.effect.getTiming().duration;
+      const start = animation.currentTime;
+      return distance => {
+        const time = start + distance * duration / width;
+        animation.currentTime = ((time % duration) + duration) % duration;
+      };
+    }
+
+    row.addEventListener("pointerdown", event => {
+      if (!event.isPrimary || event.button !== 0 || drag) return;
+      if (motion.matches && event.pointerType === "touch") return;
+      row.setPointerCapture(event.pointerId);
+      row.classList.add("is-dragging");
+      drag = {id: event.pointerId, x: event.clientX, seek: startScrub()};
+    });
+    row.addEventListener("pointermove", event => {
+      if (drag?.id === event.pointerId) drag.seek(drag.x - event.clientX);
+    });
+    row.addEventListener("lostpointercapture", event => {
+      if (drag?.id !== event.pointerId) return;
+      drag = null;
+      row.classList.remove("is-dragging");
+    });
+    row.addEventListener("keydown", event => {
+      if (drag || motion.matches || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      const step = track.children[1].offsetLeft - track.children[0].offsetLeft;
+      startScrub()(event.key === "ArrowRight" ? step : -step);
+    });
   }
 
   const copyEmail = $("copy-email");

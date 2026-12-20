@@ -1,5 +1,5 @@
 const { createServer } = require("node:http");
-const { createReadStream, statSync, readdirSync } = require("node:fs");
+const { createReadStream, statSync } = require("node:fs");
 const { join } = require("node:path");
 
 const files = {
@@ -14,14 +14,6 @@ const files = {
   "/vanity.js": ["vanity.js", "text/javascript; charset=utf-8"],
 };
 const types = {jpg:"image/jpeg", png:"image/png", webp:"image/webp", woff2:"font/woff2"};
-for (const folder of ["covers", "images", "fonts"]) {
-  for (const name of readdirSync(join(__dirname, "assets", folder))) {
-    const extension = name.split(".").pop();
-    if (!Object.hasOwn(types, extension)) continue;
-    const path = `assets/${folder}/${name}`;
-    files["/" + path] = [path, types[extension]];
-  }
-}
 const host = "127.0.0.1";
 const port = Number(process.env.PORT || 4173);
 
@@ -49,7 +41,9 @@ createServer((request, response) => {
     video.pipe(response);
     return;
   }
-  const file = Object.hasOwn(files, pathname) && files[pathname];
+  // Discover new covers and brand photos on refresh, limited to the public asset folders.
+  const asset = /^\/assets\/(?:covers|images|fonts)\/[\w.-]+\.(jpg|png|webp|woff2)$/.exec(pathname);
+  const file = asset ? [pathname.slice(1), types[asset[1]]] : Object.hasOwn(files, pathname) && files[pathname];
   if (!file || !["GET", "HEAD"].includes(request.method)) {
     response.writeHead(file ? 405 : 404);
     response.end();
