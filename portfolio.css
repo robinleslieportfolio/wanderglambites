@@ -154,7 +154,7 @@ nav a:is([aria-current],:hover,:focus-visible)::after,.back-top:hover::after{tra
 .intro-copy .btn svg{flex:none}
 @media(prefers-reduced-motion:no-preference){
   @keyframes intro-rise{
-    from{opacity:0;translate:0 14px}
+    from{opacity:0;translate:0 32px}
     to{opacity:1;translate:0 0}
   }
   @keyframes intro-arrow{
@@ -162,7 +162,7 @@ nav a:is([aria-current],:hover,:focus-visible)::after,.back-top:hover::after{tra
     29%{transform:translateY(3px)}
   }
   .intro-copy:where(.has-entered) :is(h1 span,.intro-specialties,.intro-description,.btn){
-    animation:intro-rise .68s cubic-bezier(.18,.76,.22,1) backwards;
+    animation:intro-rise .78s cubic-bezier(.2,.74,.24,1) backwards;
   }
   .intro-copy h1 span:nth-child(2){animation-delay:.09s}
   .intro-copy .intro-specialties{animation-delay:.18s}
@@ -172,8 +172,24 @@ nav a:is([aria-current],:hover,:focus-visible)::after,.back-top:hover::after{tra
   .intro-copy .btn:focus-visible{animation:none}
   .intro-copy:where(.has-entered) .btn svg{animation:intro-arrow 2.25s .95s ease-in-out infinite}
   .intro-copy .btn.secondary svg{animation-delay:1.1s}
-  .intro-copy:not(.in-view) :is(h1 span,.intro-specialties,.intro-description,.btn,.btn svg),
-  .cover-portrait:not(.in-view){animation-play-state:paused}
+  .intro-copy:not(.in-view) :is(h1 span,.intro-specialties,.intro-description,.btn,.btn svg){animation-play-state:paused}
+  @keyframes outfit-pop{
+    0%{opacity:0;transform:translate(-50%,-42%) scale(.76)}
+    70%{opacity:1;transform:translate(-50%,-50.5%) scale(1.018)}
+    100%{transform:translate(-50%,-50%) scale(1)}
+  }
+  @keyframes outfit-fan{
+    0%{opacity:0;transform:translate(-50%,-47%) translateX(0%) rotate(0deg) scale(.7)}
+    30%{opacity:1}
+    100%{transform:translate(-50%,-50%) translateX(var(--shift)) rotate(var(--tilt)) scale(.84)}
+  }
+  .cover-portrait:where(.has-entered:not(.opened)) .intro-photo[data-slot="center"]{
+    animation:outfit-pop .72s .46s cubic-bezier(.22,.74,.26,1) backwards;
+  }
+  .cover-portrait:where(.has-entered:not(.opened)) .intro-photo:is([data-slot="left"],[data-slot="right"]){
+    animation:outfit-fan .78s .92s cubic-bezier(.2,.75,.22,1) backwards;
+  }
+  .cover-portrait:not(.in-view) .intro-photo[data-slot]{animation-play-state:paused}
 }
 h1{font-size:19cqi;line-height:1.08;color:#5c0920;letter-spacing:-.06em;white-space:nowrap}
 .intro-description{max-width:48ch;margin-top:26px;color:var(--soft);text-wrap:balance}
@@ -231,6 +247,18 @@ canvas{position:absolute;inset:0;display:block;width:100%;height:100%;cursor:gra
 canvas:active{cursor:grabbing}
 
 /* Portraits */
+@media(prefers-reduced-motion:no-preference){
+  @keyframes detail-rise{
+    from{opacity:0;transform:translateY(24px) scale(var(--entry-scale,1))}
+    to{opacity:1;transform:none}
+  }
+  .about-photos img{--entry-scale:.94}
+  .detail-waiting:not(:focus-within){opacity:0}
+  .detail-enter{
+    animation:detail-rise .66s cubic-bezier(.2,.8,.24,1) var(--entry-delay,0ms) backwards;
+  }
+  .detail-enter:focus-within{animation-duration:0s;animation-delay:0s}
+}
 main>#about{
   --curve:clamp(36px,4.5vw,78px);
   position:relative;isolation:isolate;z-index:1;
@@ -639,8 +667,6 @@ form input,textarea{font:400 16px/1.45 var(--body-font);color:var(--ink);padding
   .back-top:not(.in-view) svg{animation-play-state:paused}
   .back-top{transition:transform .22s ease}
   .back-top:is(:hover,:focus-visible){transform:translateY(-2px)}
-  @keyframes portrait-in{from{opacity:0;transform:translateY(10px) scale(.975)}}
-  .cover-portrait.has-entered{animation:portrait-in 1s cubic-bezier(.19,.74,.23,1) backwards}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}

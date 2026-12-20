@@ -6,6 +6,14 @@
   outfits.splice(2, 0, ...stack.querySelectorAll("[hidden]"));
   let currentOutfit = 0;
 
+  // Hand control back to the carousel immediately if someone interacts mid-entrance.
+  const finishEntrance = () => stack.classList.add("opened");
+  stack.addEventListener("animationend", event => {
+    if (event.animationName === "outfit-fan") finishEntrance();
+  });
+  stack.addEventListener("pointerdown", finishEntrance, {once:true});
+  stack.addEventListener("focusin", finishEntrance, {once:true});
+
   function rotateOutfits(step) {
     currentOutfit = (currentOutfit + step + outfits.length) % outfits.length;
     outfits.forEach((photo, index) => {
@@ -258,6 +266,7 @@
     jumpTimer = null;
     trackSection();
     revealVisibleRows();
+    revealDetails();
   }
   document.addEventListener("click", event => {
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -351,6 +360,33 @@
   const about = $("about");
   const photos = about.querySelector(".about-photos");
   photos.replaceChildren(...shuffled(photos.children));
+  // Keep media loading independent of the one-time entrance for each visible item.
+  const pendingDetails = new Set();
+  function revealDetails() {
+    if (document.hidden) return;
+    const top = header.offsetHeight;
+    const visible = [...pendingDetails].filter(el => {
+      if (jumpTimer !== null && !sections[current].contains(el)) return false;
+      const rect = el.getBoundingClientRect();
+      return Math.min(innerHeight,rect.bottom) - Math.max(top,rect.top) >= rect.height * .15;
+    });
+    visible.forEach((el,i) => {
+      detailObserver.unobserve(el);
+      pendingDetails.delete(el);
+      el.style.setProperty("--entry-delay", Math.min(i,6) * 65 + "ms");
+      el.classList.replace("detail-waiting","detail-enter");
+    });
+  }
+  const detailObserver = new IntersectionObserver(revealDetails, {threshold:[0,.16,.5,1]});
+  if (!motion.matches) {
+    for (const el of document.querySelectorAll("#about h2, .about-photos img, .about-copy > :not(h2), #contact .wrap > div > *, #form > *")) {
+      el.classList.add("detail-waiting");
+      pendingDetails.add(el);
+      detailObserver.observe(el);
+    }
+    document.addEventListener("visibilitychange", revealDetails);
+    window.addEventListener("scrollend", revealDetails);
+  }
   const blush = $("wave-blush");
   const topEdge = {band: $("wave-band"), thread: $("wave-thread"), side: 1};
   const bottomEdge = {band: $("wave-band-bottom"), thread: $("wave-thread-bottom"), side: -1};
