@@ -114,3 +114,8 @@
   .reel-controls .reel-time { display: none; }
   .reel-controls .reel-play { margin-right: auto; }
 }
+@container (max-width: 155px) {
+  .reel-player .reel-controls { padding-inline: 3px; }
+  .reel-controls button { flex-basis: 30px; }
+  .reel-controls input.reel-volume { min-width: 0; }
+}

@@ -3,6 +3,8 @@ const { createReadStream, statSync } = require("node:fs");
 const { join } = require("node:path");
 
 const files = {
+  "/robots.txt": ["robots.txt", "text/plain; charset=utf-8"],
+  "/sitemap.xml": ["sitemap.xml", "application/xml; charset=utf-8"],
   "/": ["index.html", "text/html; charset=utf-8"],
   "/index.html": ["index.html", "text/html; charset=utf-8"],
   "/assets/three.r128.min.js": ["assets/three.r128.min.js", "text/javascript; charset=utf-8"],

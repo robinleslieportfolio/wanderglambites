@@ -1,4 +1,104 @@
 {
+  const stack = document.querySelector(".cover-portrait");
+  const outfits = ["center", "right", "left"].map(slot =>
+    stack.querySelector('[data-slot="' + slot + '"]')
+  );
+  outfits.splice(2, 0, ...stack.querySelectorAll("[hidden]"));
+  let currentOutfit = 0;
+
+  function rotateOutfits(step) {
+    currentOutfit = (currentOutfit + step + outfits.length) % outfits.length;
+    outfits.forEach((photo, index) => {
+      const offset = (index - currentOutfit + outfits.length) % outfits.length;
+      const slot = offset === 0 ? "center" : offset === 1 ? "right" :
+        offset === outfits.length - 1 ? "left" : null;
+      const entering = photo.hidden;
+      photo.hidden = !slot;
+      photo.setAttribute("aria-pressed", String(offset === 0));
+      if (!slot) {
+        delete photo.dataset.slot;
+        return;
+      }
+      photo.dataset.slot = slot;
+      if (entering && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        photo.animate([{opacity:0,translate:Math.sign(step) * -12 + "% 0"},{opacity:1,translate:"0 0"}],
+          {duration:450,easing:"ease-out"});
+      }
+    });
+    outfits[currentOutfit].focus({preventScroll:true});
+  }
+  let drag = null;
+  let suppressClick = false;
+  stack.addEventListener("pointerdown", event => {
+    if (drag || !event.isPrimary || event.button !== 0 || !event.target.closest(".intro-photo")) return;
+    suppressClick = false;
+    drag = {
+      id:event.pointerId, x:event.clientX, y:event.clientY, start:event.timeStamp,
+      distance:outfits[currentOutfit].offsetWidth * .62, progress:0, active:false
+    };
+  });
+  stack.addEventListener("pointermove", event => {
+    if (drag?.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!drag.active) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 6) return;
+      if (Math.abs(dy) > Math.abs(dx)) {
+        drag = null;
+        return;
+      }
+      stack.setPointerCapture(event.pointerId);
+      stack.classList.add("is-dragging");
+      drag.active = true;
+      suppressClick = true;
+    }
+    drag.progress = Math.max(-1, Math.min(1, dx / drag.distance));
+    for (const photo of outfits) {
+      if (photo.hidden) continue;
+      const base = {left:-1, center:0, right:1}[photo.dataset.slot];
+      const position = base + drag.progress;
+      const depth = Math.abs(position);
+      const slide = Math.max(-1, Math.min(1, position));
+      photo.style.setProperty("--shift", slide * 62 + "%");
+      photo.style.setProperty("--tilt", slide * 6 + "deg");
+      photo.style.setProperty("--size", 1 - depth * .16);
+      photo.style.opacity = Math.min(1, 2 - depth);
+      photo.style.zIndex = depth <= .5 ? 2 : 1;
+    }
+  });
+  function finishDrag(event) {
+    if (drag?.id !== event.pointerId) return;
+    // Touch capture moves from the tapped button to the stack during a swipe.
+    if (event.type === "lostpointercapture" && event.target !== stack) return;
+    const gesture = drag;
+    drag = null;
+    if (!gesture.active) return;
+    const dx = gesture.progress * gesture.distance;
+    const flick = Math.abs(dx) > 20 && Math.abs(dx) / Math.max(1, event.timeStamp - gesture.start) > .45;
+    stack.classList.remove("is-dragging");
+    for (const photo of outfits) {
+      for (const key of ["--shift","--tilt","--size","opacity","z-index"]) photo.style.removeProperty(key);
+    }
+    if (event.type === "pointerup" && (Math.abs(gesture.progress) >= .28 || flick)) {
+      rotateOutfits(-Math.sign(dx));
+    }
+  }
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    window.addEventListener(type, finishDrag);
+  }
+  stack.addEventListener("click", event => {
+    if (suppressClick && event.detail) return;
+    const photo = event.target.closest(".intro-photo");
+    if (photo) rotateOutfits(photo.dataset.slot === "left" ? -1 : 1);
+  });
+  stack.addEventListener("keydown", event => {
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      rotateOutfits(event.key === "ArrowLeft" ? -1 : 1);
+    }
+    if (event.key === "Escape") rotateOutfits(-currentOutfit);
+  });
+
   const socials = [
     ["Instagram", "https://www.instagram.com/wanderglambites"],
     ["TikTok", "https://www.tiktok.com/@wanderglambites"],
@@ -14,6 +114,23 @@
   };
   const featuredReels = ["Dfv33L7zWxS", "DfrXjShy8K0", "DZB3FfWzhma"];
   const $ = id => document.getElementById(id);
+
+  const clock = $("malaysia-time");
+  const malaysiaTime = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Kuala_Lumpur", hour12: true,
+    hour: "numeric", minute: "2-digit", second: "2-digit"
+  });
+  let tick;
+  function updateClock() {
+    clearTimeout(tick);
+    if (document.hidden) return;
+    const now = new Date();
+    clock.dateTime = now.toISOString();
+    clock.textContent = malaysiaTime.format(now);
+    tick = setTimeout(updateClock, 1000 - now.getMilliseconds());
+  }
+  document.addEventListener("visibilitychange", updateClock);
+  updateClock();
 
   // Original-color platform marks from homarr-labs/dashboard-icons.
   const socialIcons = {
@@ -68,8 +185,43 @@
   const links = Array.from(nav.querySelectorAll("a"));
   const sections = links.map(link => $(link.hash.slice(1)));
   const header = document.querySelector(".bar");
+  const mobile = matchMedia("(max-width:760px)");
+  const menu = $("mobile-menu");
+  const opener = header.querySelector(".menu-open");
+  const aboutTitle = document.querySelector(".about-copy h2");
+  function arrangePage() {
+    if (menu.open) menu.close();
+    if (mobile.matches) {
+      menu.append(nav);
+      document.querySelector(".intro-specialties").after(stack);
+      document.querySelector(".about-photos").before(aboutTitle);
+    } else {
+      header.querySelector(".masthead").append(nav);
+      document.querySelector(".intro-copy").after(stack);
+      document.querySelector(".about-copy").prepend(aboutTitle);
+    }
+    centerNavigation();
+  }
+  opener.addEventListener("click", () => {
+    menu.showModal();
+    opener.setAttribute("aria-expanded", "true");
+  });
+  menu.addEventListener("close", () => opener.setAttribute("aria-expanded", "false"));
+  menu.addEventListener("click", event => {
+    if (event.target.closest("a,button") || event.clientX < menu.getBoundingClientRect().left) menu.close();
+  });
   let current = 0;
   function centerNavigation() {
+    if (mobile.matches) {
+      nav.style.transform = "";
+      links.forEach((link,i) => {
+        link.inert = false;
+        delete link.dataset.distance;
+        if (i === current) link.setAttribute("aria-current","location");
+        else link.removeAttribute("aria-current");
+      });
+      return;
+    }
     const width = nav.parentElement.clientWidth;
     const sizes = links.map(link => ({width:link.offsetWidth, left:link.offsetLeft}));
     const active = sizes[current];
@@ -85,7 +237,8 @@
       else link.removeAttribute("aria-current");
     });
   }
-  centerNavigation();
+  arrangePage();
+  mobile.addEventListener("change", arrangePage);
   const navSize = new ResizeObserver(centerNavigation);
   navSize.observe(nav);
   navSize.observe(header);
@@ -118,6 +271,7 @@
     jumpTimer = setTimeout(finishJump, 350);
   });
   nav.addEventListener("keydown", event => {
+    if (mobile.matches) return;
     const i = links.indexOf(event.target);
     if (i < 0) return;
     const target = {ArrowLeft:i - 1, ArrowRight:i + 1, Home:0, End:links.length - 1}[event.key];
@@ -195,6 +349,8 @@
     if (!document.hidden) revealVisibleRows();
   });
   const about = $("about");
+  const photos = about.querySelector(".about-photos");
+  photos.replaceChildren(...shuffled(photos.children));
   const blush = $("wave-blush");
   const topEdge = {band: $("wave-band"), thread: $("wave-thread"), side: 1};
   const bottomEdge = {band: $("wave-band-bottom"), thread: $("wave-thread-bottom"), side: -1};
@@ -298,9 +454,9 @@
     const ordered = featuredReels.map(id => videos.find(video => video.id === id)).filter(Boolean);
     const remaining = groups.map(group => group.filter(video => !ordered.includes(video)));
 
-    // Spread categories across four-card rows, shuffling ties between equally full groups.
+    // Mix categories across the widest desktop row, shuffling equally full groups.
     while (remaining.some(group => group.length)) {
-      const recent = ordered.slice(-3).map(video => video.label);
+      const recent = ordered.slice(-4).map(video => video.label);
       const choices = shuffled(remaining.filter(group => group.length)).sort((a, b) => b.length - a.length);
       const next = choices.find(group => !recent.includes(group[0].label)) || choices[0];
       ordered.push(next.pop());
@@ -496,11 +652,48 @@
     columnCount = measureColumns();
     updateRows();
   }
+  let filterFrame;
+  function stopFilterMotion() {
+    cancelAnimationFrame(filterFrame);
+  }
+  albums.addEventListener("pointerdown", stopFilterMotion);
+  albums.addEventListener("wheel", stopFilterMotion, {passive:true});
+  function centerFilter(button, animate = false) {
+    stopFilterMotion();
+    if (!mobile.matches) return;
+    const row = albums.getBoundingClientRect();
+    const item = button.getBoundingClientRect();
+    const start = albums.scrollLeft;
+    const distance = item.left - row.left + (item.width - row.width) / 2;
+    if (!animate || motion.matches) {
+      albums.scrollLeft = start + distance;
+      return;
+    }
+    const begin = performance.now();
+    function glide(now) {
+      const t = Math.min(1, Math.max(0, (now - begin) / 320));
+      albums.scrollLeft = start + distance * (1 - (1 - t) ** 3);
+      if (t < 1) filterFrame = requestAnimationFrame(glide);
+    }
+    filterFrame = requestAnimationFrame(glide);
+  }
+  const filterSize = new ResizeObserver(() => {
+    if (!mobile.matches) return;
+    // Leave enough room to center even the two end filters.
+    albums.style.setProperty("--first-half", albums.firstElementChild.offsetWidth / 2 + "px");
+    albums.style.setProperty("--last-half", albums.lastElementChild.offsetWidth / 2 + "px");
+    centerFilter(albums.querySelector('[aria-pressed="true"]'));
+  });
+  filterSize.observe(albums);
+  for (const button of albums.children) filterSize.observe(button);
   albums.addEventListener("click", event => {
     const button = event.target.closest("button");
-    if (!button || (button.textContent === album && album !== "All")) return;
-    album = button.textContent;
-    drawRoll();
+    if (!button) return;
+    if (button.textContent !== album || album === "All") {
+      album = button.textContent;
+      drawRoll();
+    }
+    requestAnimationFrame(() => centerFilter(button, true));
   });
   drawRoll();
   motion.addEventListener("change", () => queueRows([...gallery.children], Infinity));
@@ -508,10 +701,49 @@
   // Repeat each row for the continuous loop, keeping one accessible copy.
   for (const track of document.querySelectorAll(".tcards .track")) {
     const cards = [...track.children];
+    const review = document.createElement("dialog");
+    review.className = "full-review";
+    review.setAttribute("aria-label", "Full testimonial");
+    const closeReview = document.createElement("button");
+    closeReview.type = "button";
+    closeReview.textContent = "Close";
+    closeReview.addEventListener("click", () => review.close());
+    document.body.append(review);
+    for (const card of cards.filter(card => card.classList.contains("tc-letter"))) {
+      const excerpt = document.createElement("div");
+      excerpt.className = "review-text";
+      excerpt.append(...card.querySelectorAll("blockquote"));
+      const read = document.createElement("button");
+      read.type = "button";
+      read.className = "read-review";
+      read.textContent = "Read full review";
+      read.setAttribute("aria-haspopup", "dialog");
+      card.append(excerpt, read);
+    }
+    track.addEventListener("click", event => {
+      const read = event.target.closest(".read-review");
+      if (!read) return;
+      const full = read.closest("figure").cloneNode(true);
+      full.removeAttribute("aria-hidden");
+      full.querySelector("button").remove();
+      review.replaceChildren(closeReview, full);
+      review.showModal();
+      review.scrollTop = 0;
+    });
     for (const card of cards) {
       const copy = card.cloneNode(true);
       copy.setAttribute("aria-hidden", "true");
+      copy.querySelector("button")?.setAttribute("tabindex", "-1");
       track.append(copy);
+    }
+
+    const fallbackIcon = track.querySelector('figcaption svg use[href="#anonymous-profile"]')?.parentElement;
+    if (fallbackIcon) {
+      for (const image of track.querySelectorAll("figcaption img")) {
+        const useFallback = () => image.replaceWith(fallbackIcon.cloneNode(true));
+        if (image.complete && !image.naturalWidth) useFallback();
+        else image.addEventListener("error", useFallback, {once:true});
+      }
     }
 
     const row = track.parentElement;
@@ -544,6 +776,7 @@
     }
 
     row.addEventListener("pointerdown", event => {
+      if (event.target.closest(".read-review")) return;
       if (!event.isPrimary || event.button !== 0 || drag) return;
       if (motion.matches && event.pointerType === "touch") return;
       row.setPointerCapture(event.pointerId);
@@ -605,7 +838,8 @@
     const subject = brand ? `UGC collaboration inquiry from ${brand}` : "UGC collaboration inquiry";
     const details = [`Name: ${fields.get("name").trim()}`, `Email: ${fields.get("email").trim()}`];
     if (brand) details.push(`Brand: ${brand}`);
-    const body = [...details, "", fields.get("message").trim()].join("\r\n");
+    const inquiry = fields.get("message").trim().replace(/\r?\n/g, "\r\n");
+    const body = [...details, "", inquiry].join("\r\n");
     $("status").textContent = "Send the draft from your email app to complete your inquiry.";
     location.href = `${document.querySelector(".mail").href}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   });

@@ -115,7 +115,13 @@ async function createVanity(canvas) {
       key.castShadow = true; key.shadow.mapSize.set(1536,1536); key.shadow.radius = 4; key.shadow.bias = -0.0008;
       Object.assign(key.shadow.camera, {left:-9, right:9, top:9, bottom:-9, near:1, far:40});
       key.shadow.camera.updateProjectionMatrix();
-      key.position.set(3,8,6);
+      key.position.set(2,10,4);
+      key.intensity = 0.64;
+      // Only the key casts shadows, keeping the spotlight free of extra shadow passes.
+      const overhead = new T.SpotLight(0xffe8bd, 1.15, 0, Math.PI / 6, 0.72);
+      overhead.position.set(0, 10, 1.8);
+      overhead.target.position.set(0, 0, 0);
+      scene.add(overhead, overhead.target);
 
       const pastel = color => new T.MeshStandardMaterial({
         color:new T.Color(color).convertSRGBToLinear(), roughness:0.55

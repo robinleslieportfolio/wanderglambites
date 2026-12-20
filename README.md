@@ -50,7 +50,20 @@ Store the brand’s profile image in [assets/images](assets/images/). If a logo 
 
 ## Publish
 
-Serve the repository root on a static host. Keep `index.html`, the stylesheets, scripts, and `assets/` together so relative links work under a project URL. For GitHub Pages, select **Deploy from a branch**, `main`, and `/ (root)`. The included `.nojekyll` file keeps the site static.
+Production runs on [Cloudflare Pages](https://wanderglambites.pages.dev/) in the `wanderglambites` project. The source lives on the `main` branch of [Robin's GitHub repository](https://github.com/robinleslieportfolio/wanderglambites). This is a direct upload project. Pushing to GitHub alone does not update production.
+
+From the project root, use PowerShell to publish a reviewed commit. Sign in to Robin's Cloudflare account when prompted and verify the account before deploying. The temporary folder contains only public assets from the commit.
+
+```powershell
+npx wrangler login --scopes account:read user:read pages:write
+npx wrangler whoami
+$site = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))
+git archive --format=tar --output="$site.tar" HEAD index.html robots.txt sitemap.xml portfolio.css player.css portfolio.js player.js scenes.js vanity.js assets
+tar -xf "$site.tar" -C $site.FullName
+npx wrangler pages deploy $site.FullName --project-name wanderglambites --branch main
+```
+
+When changing domains, replace the production origin in `index.html`, `robots.txt` and `sitemap.xml`. Check the canonical link, social preview and structured data. Submit the sitemap to Google Search Console after verifying ownership.
 
 After publishing, test the mobile layout, play a Reel, drag the 3D scene, and check that the contact form addresses the draft to Robin.
 
